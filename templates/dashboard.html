@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — SIGPQR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- Flash messages (fuera del dash-layout) -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div style="position:fixed;top:16px;right:16px;z-index:999;max-width:360px;">
+      {% for category, message in messages %}
+        <div class="alert alert-{% if category == 'error' %}danger{% elif category == 'success' %}success{% else %}info{% endif %}"
+             style="margin-bottom:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);">
+          {% if category == 'success' %}✅{% elif category == 'error' %}❌{% else %}ℹ️{% endif %}
+          {{ message }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<div class="dash-layout">
+
+  <!-- ============================================================
+       SIDEBAR
+  ============================================================ -->
+  <aside class="dash-sidebar">
+    <div class="dash-sidebar__brand">
+      <div class="navbar__logo-icon" style="flex-shrink:0;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="dash-sidebar__brand-name">SIGPQR</div>
+        <div class="dash-sidebar__brand-sub">Panel Funcionario</div>
+      </div>
+    </div>
+
+    <div class="dash-sidebar__section">Principal</div>
+    <nav class="dash-sidebar__nav">
+      <a href="{{ url_for('dashboard') }}" class="dash-nav-item active">
+        <span class="dash-nav-item__icon">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+          </svg>
+        </span>
+        Dashboard
+      </a>
+      <a href="{{ url_for('dashboard') }}" class="dash-nav-item">
+        <span class="dash-nav-item__icon">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+          </svg>
+        </span>
+        Solicitudes PQR
+        <span class="dash-nav-item__badge" id="sidebarCount">{{ pqrs|length }}</span>
+      </a>
+      <a href="{{ url_for('tracking') }}" class="dash-nav-item">
+        <span class="dash-nav-item__icon">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <path stroke-linecap="round" d="m21 21-4.35-4.35"/>
+          </svg>
+        </span>
+        Consultar Estado
+      </a>
+    </nav>
+
+    <div class="dash-sidebar__section">Acciones</div>
+    <nav class="dash-sidebar__nav">
+      <a href="{{ url_for('submit_pqr') }}" class="dash-nav-item">
+        <span class="dash-nav-item__icon">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" d="M12 4v16m8-8H4"/>
+          </svg>
+        </span>
+        Nueva PQR
+      </a>
+      <a href="{{ url_for('index') }}" class="dash-nav-item">
+        <span class="dash-nav-item__icon">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+          </svg>
+        </span>
+        Ir al Inicio
+      </a>
+    </nav>
+
+    <div class="dash-sidebar__footer">
+      <div class="dash-user">
+        <div class="dash-user__avatar">
+          {{ usuario[0]|upper if usuario else 'A' }}
+        </div>
+        <div>
+          <div class="dash-user__name">{{ usuario or 'Administrador' }}</div>
+          <div class="dash-user__role">{{ rol|capitalize if rol else 'Funcionario' }}</div>
+        </div>
+      </div>
+      <a href="{{ url_for('logout') }}" class="dash-nav-item" style="color: rgba(255,100,100,.75); margin-top: 4px;">
+        <span class="dash-nav-item__icon">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+          </svg>
+        </span>
+        Cerrar Sesión
+      </a>
+    </div>
+  </aside>
+
+  <!-- ============================================================
+       MAIN
+  ============================================================ -->
+  <main class="dash-main">
+
+    <!-- Topbar -->
+    <div class="dash-topbar">
+      <div class="dash-topbar__title">
+        <h1>Bandeja de Entrada</h1>
+        <p>Cola de atención ciudadana · {{ fecha_hoy }}</p>
+      </div>
+      <div class="dash-topbar__actions">
+        <div style="position: relative;">
+          <input type="text" class="form-control" placeholder="Buscar por radicado..."
+                 style="width: 240px; padding-right: 38px;" oninput="filterTable(this.value)">
+          <span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--gray-400);pointer-events:none;">
+            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/>
+              <path stroke-linecap="round" d="m21 21-4.35-4.35"/>
+            </svg>
+          </span>
+        </div>
+        <a href="{{ url_for('submit_pqr') }}" class="btn btn-primary btn-sm">+ Nueva PQR</a>
+        <button class="btn btn-outline btn-sm" id="btnCola" onclick="procesarSiguiente()">
+          ▶ Procesar Cola
+        </button>
+      </div>
+    </div>
+
+    <div class="dash-content">
+
+      <!-- Flash inline para acciones AJAX -->
+      <div id="ajax-flash" style="margin-bottom:16px;"></div>
+
+      <!-- ──── KPIs ──── -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-card__top">
+            <div class="kpi-card__icon kpi-icon-blue">
+              <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="#1d4ed8" stroke-width="2">
+                <path stroke-linecap="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+              </svg>
+            </div>
+            <span class="kpi-card__trend trend-up">+8%</span>
+          </div>
+          <div class="kpi-card__num">{{ stats.total }}</div>
+          <div class="kpi-card__label">Total Solicitudes</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-card__top">
+            <div class="kpi-card__icon kpi-icon-orange">
+              <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="#ea580c" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <path stroke-linecap="round" d="M12 6v6l4 2"/>
+              </svg>
+            </div>
+            <span class="kpi-card__trend trend-flat">Cola FIFO</span>
+          </div>
+          <div class="kpi-card__num" id="countPendientes">{{ stats.pendientes }}</div>
+          <div class="kpi-card__label">Pendientes</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-card__top">
+            <div class="kpi-card__icon kpi-icon-green">
+              <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="#16a34a" stroke-width="2">
+                <path stroke-linecap="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+            <span class="kpi-card__trend trend-up">+12%</span>
+          </div>
+          <div class="kpi-card__num" id="countResueltas">{{ stats.resueltas }}</div>
+          <div class="kpi-card__label">Resueltas</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-card__top">
+            <div class="kpi-card__icon kpi-icon-red">
+              <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="#dc2626" stroke-width="2">
+                <path stroke-linecap="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+              </svg>
+            </div>
+            <span class="kpi-card__trend trend-down">+3</span>
+          </div>
+          <div class="kpi-card__num" id="countVencidas">{{ stats.vencidas }}</div>
+          <div class="kpi-card__label">Vencidas</div>
+        </div>
+      </div>
+
+      <!-- ──── TABLA ──── -->
+      <div class="dash-table-card">
+        <div class="dash-table-card__header">
+          <span class="dash-table-card__title">Solicitudes Recientes</span>
+          <div class="dash-table-card__filters">
+            <button class="filter-btn active" onclick="filterStatus('all', this)">Todas</button>
+            <button class="filter-btn" onclick="filterStatus('Pendiente', this)">Pendientes</button>
+            <button class="filter-btn" onclick="filterStatus('En Proceso', this)">En Proceso</button>
+            <button class="filter-btn" onclick="filterStatus('Resuelto', this)">Resueltas</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="dash-table" id="pqrTable">
+            <thead>
+              <tr>
+                <th>Radicado</th>
+                <th>Ciudadano</th>
+                <th>Tipo</th>
+                <th>Categoría</th>
+                <th>Estado</th>
+                <th>Urgencia</th>
+                <th>Fecha</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody">
+              {% if pqrs %}
+                {% for pqr in pqrs | reverse %}
+                <tr data-status="{{ pqr.estado }}" id="fila-{{ pqr.id }}">
+
+                  {# pqr.id  (antes pqr.radicado) #}
+                  <td><span class="table-id">{{ pqr.id }}</span></td>
+
+                  {# pqr.usuario  (antes pqr.nombre_solicitante / pqr.email) #}
+                  <td>
+                    <div class="table-user">{{ pqr.usuario.split('@')[0] | title }}</div>
+                    <div class="table-sub">{{ pqr.usuario }}</div>
+                  </td>
+
+                  <td><span class="badge badge-blue">{{ pqr.tipo }}</span></td>
+
+                  <td>{{ pqr.categoria }}</td>
+
+                  <td>
+                    {% if pqr.estado == 'Resuelto' %}
+                      <span class="badge badge-green" id="badge-{{ pqr.id }}">{{ pqr.estado }}</span>
+                    {% elif pqr.estado == 'En Proceso' %}
+                      <span class="badge badge-blue" id="badge-{{ pqr.id }}">{{ pqr.estado }}</span>
+                    {% elif pqr.estado == 'Pendiente' %}
+                      <span class="badge badge-orange" id="badge-{{ pqr.id }}">{{ pqr.estado }}</span>
+                    {% else %}
+                      <span class="badge badge-gray" id="badge-{{ pqr.id }}">{{ pqr.estado }}</span>
+                    {% endif %}
+                  </td>
+
+                  <td>
+                    {% if pqr.urgencia == 'Alta' %}
+                      <span class="badge badge-red">Alta</span>
+                    {% elif pqr.urgencia == 'Media' %}
+                      <span class="badge badge-yellow">Media</span>
+                    {% else %}
+                      <span class="badge badge-gray">Baja</span>
+                    {% endif %}
+                  </td>
+
+                  {# pqr.fecha  (antes pqr.fecha_radicado) #}
+                  <td class="text-sm text-muted">{{ pqr.fecha }}</td>
+
+                  <td>
+                    <div class="table-actions">
+                      <a href="{{ url_for('tracking', pqr_id=pqr.id) }}"
+                         class="btn btn-outline btn-sm">Ver</a>
+                      {% if pqr.estado != 'Resuelto' %}
+                        <button class="btn btn-primary btn-sm"
+                                onclick="resolverPQR('{{ pqr.id }}')">
+                          Resolver
+                        </button>
+                      {% else %}
+                        <span class="text-sm text-muted" style="padding:6px 10px;">Cerrado</span>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="8" style="text-align:center; padding: 40px; color: var(--gray-400);">
+                    No hay solicitudes registradas aún.
+                  </td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <span class="pagination__info">
+            Mostrando {{ pqrs|length }} de {{ stats.total }} solicitudes
+          </span>
+          <div class="pagination__pages">
+            <button class="page-btn">&laquo;</button>
+            <button class="page-btn active">1</button>
+            <button class="page-btn">&raquo;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ──── Cola FIFO (visualización) ──── -->
+      <!-- Estilos para las cola-cards (aquí no hay Jinja2, solo CSS puro) -->
+      <style>
+        .cola-card {
+          min-width: 170px;
+          background: var(--gray-50);
+          border: 1px solid var(--gray-200);
+          border-radius: var(--radius);
+          padding: 12px;
+          flex-shrink: 0;
+          position: relative;
+        }
+        .cola-card--frente {
+          background: var(--blue-pale);
+          border: 2px solid var(--blue);
+        }
+        .cola-card__label-frente {
+          position: absolute;
+          top: -10px;
+          left: 50%;
+          transform: translateX(-50%);
+          background: var(--blue);
+          color: #fff;
+          font-size: .65rem;
+          font-weight: 700;
+          padding: 2px 8px;
+          border-radius: 99px;
+          white-space: nowrap;
+        }
+        .cola-card__id {
+          font-family: monospace;
+          font-weight: 700;
+          font-size: .82rem;
+          color: var(--navy);
+          margin-bottom: 4px;
+        }
+        .cola-card__sub {
+          font-size: .75rem;
+          color: var(--gray-500);
+        }
+        .cola-arrow {
+          padding: 0 8px;
+          color: var(--gray-400);
+          font-size: 1.1rem;
+          flex-shrink: 0;
+        }
+        .cola-wrap {
+          padding: 20px;
+          display: flex;
+          gap: 0;
+          overflow-x: auto;
+          align-items: center;
+          min-height: 80px;
+        }
+      </style>
+
+      <div class="dash-table-card" style="margin-top:20px;">
+        <div class="dash-table-card__header">
+          <span class="dash-table-card__title">⚡ Cola de Atención (FIFO)</span>
+          <div style="font-size:.82rem;color:var(--gray-400);">
+            Primero en llegar · primero en atenderse ·
+            <strong id="cola-size">{{ cola|length }}</strong> en espera
+          </div>
+        </div>
+
+        <div class="cola-wrap" id="cola-visual">
+          {% if cola %}
+            {% for pqr in cola %}
+
+              {% if loop.first %}
+                <div class="cola-card cola-card--frente" id="ci-{{ pqr.id }}">
+                  <div class="cola-card__label-frente">FRENTE</div>
+              {% else %}
+                <div class="cola-card" id="ci-{{ pqr.id }}">
+              {% endif %}
+
+                <div class="cola-card__id">{{ pqr.id }}</div>
+                <div class="cola-card__sub">{{ pqr.tipo }} · {{ pqr.urgencia }}</div>
+                <span class="badge badge-orange" style="margin-top:6px;font-size:.65rem;">
+                  {{ pqr.estado }}
+                </span>
+              </div>
+
+              {% if not loop.last %}
+                <div class="cola-arrow">→</div>
+              {% endif %}
+
+            {% endfor %}
+          {% else %}
+            <div style="text-align:center;width:100%;color:var(--gray-400);font-size:.875rem;">
+              🎉 La cola está vacía — todas las PQRs han sido procesadas
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+    </div><!-- /dash-content -->
+  </main>
+</div><!-- /dash-layout -->
+
+<script>
+/* ──── Filtro de estado ──── */
+function filterStatus(status, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#tableBody tr').forEach(row => {
+    row.style.display = (status === 'all' || row.dataset.status === status) ? '' : 'none';
+  });
+}
+
+/* ──── Filtro por radicado ──── */
+function filterTable(query) {
+  const q = query.toLowerCase();
+  document.querySelectorAll('#tableBody tr').forEach(row => {
+    const id = row.querySelector('.table-id');
+    row.style.display = (!q || (id && id.textContent.toLowerCase().includes(q))) ? '' : 'none';
+  });
+}
+
+/* ──── Procesar siguiente de la Cola FIFO ──── */
+async function procesarSiguiente() {
+  const btn   = document.getElementById('btnCola');
+  const flash = document.getElementById('ajax-flash');
+  btn.disabled = true;
+  btn.textContent = 'Procesando…';
+  try {
+    const res  = await fetch('/api/procesar-siguiente', { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      flash.innerHTML = `
+        <div class="alert alert-success">
+          ✅ PQR <strong>${data.pqr_id}</strong> desencolada del frente (FIFO) → En Proceso.
+        </div>`;
+      actualizarKPIs(data.stats);
+
+      // Actualizar badge en tabla
+      const badge = document.getElementById('badge-' + data.pqr_id);
+      if (badge) {
+        badge.className = 'badge badge-blue';
+        badge.textContent = 'En Proceso';
+        const fila = document.getElementById('fila-' + data.pqr_id);
+        if (fila) fila.dataset.status = 'En Proceso';
+      }
+
+      // Remover de la cola visual
+      const ci = document.getElementById('ci-' + data.pqr_id);
+      if (ci) {
+        ci.style.opacity = '0';
+        ci.style.transition = 'opacity .4s';
+        setTimeout(() => ci.remove(), 450);
+      }
+      document.getElementById('cola-size').textContent = data.stats.pendientes;
+    } else {
+      flash.innerHTML = `<div class="alert alert-info">ℹ️ ${data.message || 'La cola está vacía.'}</div>`;
+    }
+  } catch(e) {
+    flash.innerHTML = `<div class="alert alert-danger">❌ Error al procesar la cola.</div>`;
+  }
+  btn.disabled = false;
+  btn.textContent = '▶ Procesar Cola';
+  setTimeout(() => { flash.innerHTML = ''; }, 4000);
+}
+
+/* ──── Resolver PQR ──── */
+async function resolverPQR(id) {
+  if (!confirm('¿Marcar la PQR ' + id + ' como Resuelta?')) return;
+  try {
+    const res  = await fetch('/api/resolver/' + id, { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      const badge = document.getElementById('badge-' + id);
+      if (badge) { badge.className = 'badge badge-green'; badge.textContent = 'Resuelto'; }
+      const fila  = document.getElementById('fila-' + id);
+      if (fila) {
+        fila.dataset.status = 'Resuelto';
+        const btn = fila.querySelector('.btn-primary');
+        if (btn) btn.replaceWith(
+          Object.assign(document.createElement('span'), {
+            className: 'text-sm text-muted', style: 'padding:6px 10px;', textContent: 'Cerrado'
+          })
+        );
+      }
+      actualizarKPIs(data.stats);
+      document.getElementById('ajax-flash').innerHTML =
+        `<div class="alert alert-success">✅ PQR <strong>${id}</strong> resuelta. Se apila el estado "Resuelto".</div>`;
+      setTimeout(() => { document.getElementById('ajax-flash').innerHTML = ''; }, 4000);
+    }
+  } catch(e) { alert('Error al resolver la PQR.'); }
+}
+
+/* ──── Actualizar KPIs sin recargar ──── */
+function actualizarKPIs(stats) {
+  document.getElementById('countPendientes').textContent = stats.pendientes;
+  document.getElementById('countResueltas').textContent  = stats.resueltas;
+  document.getElementById('countVencidas').textContent   = stats.vencidas;
+}
+</script>
+
+<!-- Estructuras de datos en JS (espejo de Python) -->
+<script src="{{ url_for('static', filename='js/models.js') }}"></script>
+<!-- Utilidades globales -->
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+</body>
+</html>

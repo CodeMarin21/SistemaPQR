@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Radicar Solicitud — SIGPQR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="submit-page">
+
+<!-- NAVBAR -->
+<nav class="navbar">
+  <div class="container">
+    <div class="navbar__inner">
+      <a href="{{ url_for('index') }}" class="navbar__brand">
+        <div class="navbar__logo-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div class="navbar__brand-text">
+          <div class="navbar__brand-name">SIGPQR</div>
+          <div class="navbar__brand-sub">Gestión Ciudadana</div>
+        </div>
+      </a>
+      <nav class="navbar__nav">
+        <a href="{{ url_for('index') }}"      class="navbar__link">Inicio</a>
+        <a href="{{ url_for('submit_pqr') }}" class="navbar__link active">Radicar PQR</a>
+        <a href="{{ url_for('tracking') }}"   class="navbar__link">Consultar Estado</a>
+      </nav>
+      <div class="navbar__actions">
+        {% if session.get('usuario') %}
+          <a href="{{ url_for('dashboard') }}" class="btn btn-outline btn-sm">Panel</a>
+          <a href="{{ url_for('logout') }}"    class="btn btn-ghost btn-sm">Salir</a>
+        {% else %}
+          <a href="{{ url_for('login') }}"    class="btn btn-ghost btn-sm">Iniciar Sesión</a>
+          <a href="{{ url_for('register') }}" class="btn btn-navy btn-sm">Crear Cuenta</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Flash messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="container" style="padding-top:16px;">
+      {% for category, message in messages %}
+        <div class="alert alert-{% if category == 'error' %}danger{% elif category == 'success' %}success{% else %}info{% endif %}">
+          {% if category == 'success' %}✅{% elif category == 'error' %}❌{% else %}ℹ️{% endif %}
+          {{ message }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<!-- Page header -->
+<div class="submit-page__header">
+  <h1 class="submit-page__title">Radicar Solicitud</h1>
+  <p class="submit-page__sub">Complete los pasos para gestionar su requerimiento</p>
+</div>
+
+<div class="container">
+
+  <!-- Progress indicator -->
+  <div class="submit-progress">
+    <div class="progress-bar-outer">
+      <div class="progress-bar-fill" id="progress-fill" style="width:25%;"></div>
+    </div>
+    <div class="progress-steps">
+      <div class="progress-step active" id="step-ind-1">
+        <div class="progress-step__num">1</div>
+        Tipo de Solicitud
+      </div>
+      <div class="progress-step" id="step-ind-2">
+        <div class="progress-step__num">2</div>
+        Clasificación
+      </div>
+      <div class="progress-step" id="step-ind-3">
+        <div class="progress-step__num">3</div>
+        Descripción
+      </div>
+      <div class="progress-step" id="step-ind-4">
+        <div class="progress-step__num">4</div>
+        Revisión
+      </div>
+    </div>
+  </div>
+
+  <!-- Body: form + sidebar -->
+  <div class="submit-body">
+
+    <!-- FORM (main card) -->
+    <div class="submit-card">
+
+      <form method="POST" action="{{ url_for('submit_pqr') }}" id="form-pqr">
+        <!-- Hidden inputs -->
+        <input type="hidden" name="tipo"     id="input-tipo"     value="Petición">
+        <input type="hidden" name="urgencia" id="input-urgencia" value="Media">
+
+        <!-- SECTION 1: Tipo -->
+        <div class="submit-section">
+          <div class="submit-section__head">
+            <div class="submit-section__num">1</div>
+            <span class="submit-section__title">Tipo de Solicitud</span>
+          </div>
+          <div class="type-selector">
+            <div class="type-selector-card selected" id="ts-Petición" onclick="selTipo(this,'Petición')">
+              <div style="font-size:1.6rem;margin-bottom:6px;">📄</div>
+              <div class="tscard__name">Petición</div>
+              <div class="tscard__sub">Información</div>
+            </div>
+            <div class="type-selector-card" id="ts-Queja" onclick="selTipo(this,'Queja')">
+              <div style="font-size:1.6rem;margin-bottom:6px;">😤</div>
+              <div class="tscard__name">Queja</div>
+              <div class="tscard__sub">Inconformidad</div>
+            </div>
+            <div class="type-selector-card" id="ts-Reclamo" onclick="selTipo(this,'Reclamo')">
+              <div style="font-size:1.6rem;margin-bottom:6px;">⚖️</div>
+              <div class="tscard__name">Reclamo</div>
+              <div class="tscard__sub">Derechos</div>
+            </div>
+            <div class="type-selector-card" id="ts-Sugerencia" onclick="selTipo(this,'Sugerencia')">
+              <div style="font-size:1.6rem;margin-bottom:6px;">💡</div>
+              <div class="tscard__name">Sugerencia</div>
+              <div class="tscard__sub">Mejora</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 2: Clasificación -->
+        <div class="submit-section">
+          <div class="submit-section__head">
+            <div class="submit-section__num">2</div>
+            <span class="submit-section__title">Clasificación</span>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="categoria">Categoría</label>
+              <select class="form-control" name="categoria" id="categoria"
+                      onchange="updateSummary()">
+                <option>Servicios Públicos</option>
+                <option>Infraestructura</option>
+                <option>Transporte</option>
+                <option>Seguridad</option>
+                <option>Educación</option>
+                <option>Salud</option>
+                <option>Medio Ambiente</option>
+                <option>Otro</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Urgencia</label>
+              <div class="urgency-group">
+                <button type="button" class="urgency-btn" id="urg-Baja"  onclick="selUrgencia('Baja')">Baja</button>
+                <button type="button" class="urgency-btn selected-media" id="urg-Media" onclick="selUrgencia('Media')">Media</button>
+                <button type="button" class="urgency-btn" id="urg-Alta"  onclick="selUrgencia('Alta')">Alta</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 3: Descripción -->
+        <div class="submit-section">
+          <div class="submit-section__head">
+            <div class="submit-section__num">3</div>
+            <span class="submit-section__title">Descripción</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="descripcion">
+              Describe detalladamente los hechos
+              <span style="float:right;font-weight:400;color:var(--gray-400);" id="char-count">0 / 1000</span>
+            </label>
+            <textarea class="form-control" name="descripcion" id="descripcion" rows="5"
+                      placeholder="Describe los hechos, fechas, lugares y lo que solicitas…"
+                      required maxlength="1000"
+                      oninput="actualizarDesc(this)"></textarea>
+            <p class="form-hint">
+              Proporciona toda la información posible para agilizar la atención de tu solicitud.
+            </p>
+          </div>
+
+          <!-- Archivo adjunto (visual) -->
+          <div class="file-upload" onclick="document.getElementById('archivo').click()">
+            <input type="file" id="archivo" name="archivo" accept=".pdf,.jpg,.png,.docx">
+            <div class="file-upload__icon">📎</div>
+            <div class="file-upload__text">Haz clic para adjuntar documentos de soporte</div>
+            <div class="file-upload__hint">PDF, JPG, PNG o DOCX · Máx. 5 MB</div>
+          </div>
+        </div>
+
+        <!-- SUBMIT BUTTON (visible en mobile) -->
+        <div style="margin-top:8px;">
+          <button type="submit" class="btn btn-primary btn-lg btn-full">
+            <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+            </svg>
+            Radicar Solicitud Oficial
+          </button>
+          <p class="form-hint" style="text-align:center;margin-top:8px;">
+            Al radicar, tu PQR se <strong>encola</strong> en la cola FIFO de atención ciudadana.
+          </p>
+        </div>
+
+      </form>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div>
+
+      <!-- Resumen -->
+      <div class="sidebar-card">
+        <div class="sidebar-card__title">Resumen de tu solicitud</div>
+        <div class="summary-row">
+          <span class="summary-row__label">Tipo</span>
+          <span class="summary-row__val" id="sum-tipo">Petición</span>
+        </div>
+        <div class="summary-row">
+          <span class="summary-row__label">Categoría</span>
+          <span class="summary-row__val" id="sum-cat">Servicios Públicos</span>
+        </div>
+        <div class="summary-row">
+          <span class="summary-row__label">Urgencia</span>
+          <span class="summary-row__val" id="sum-urg">Media</span>
+        </div>
+        <div class="summary-row">
+          <span class="summary-row__label">Estado inicial</span>
+          <span class="summary-row__val">
+            <span class="badge badge-orange">Pendiente</span>
+          </span>
+        </div>
+        <div class="sla-box">
+          <div class="sla-box__days" id="sla-days">15</div>
+          <div class="sla-box__label">Días hábiles de respuesta</div>
+        </div>
+      </div>
+
+      <!-- Tips -->
+      <div class="sidebar-card">
+        <div class="sidebar-card__title">Consejos</div>
+        <div class="tips-list">
+          <div class="tip-item">
+            <span class="tip-icon">💡</span>
+            Sé específico en la descripción para una respuesta más rápida.
+          </div>
+          <div class="tip-item">
+            <span class="tip-icon">📎</span>
+            Adjunta documentos de soporte si los tienes disponibles.
+          </div>
+          <div class="tip-item">
+            <span class="tip-icon">🔍</span>
+            Guarda tu número de radicado para hacer seguimiento.
+          </div>
+          <div class="tip-item">
+            <span class="tip-icon">⚙️</span>
+            Tu PQR entra a la <strong>Cola FIFO</strong>: se atiende en orden de llegada.
+          </div>
+        </div>
+      </div>
+
+      <!-- Estructuras de datos (para el profe) -->
+      <div class="sidebar-card" style="border-top:3px solid var(--blue);">
+        <div class="sidebar-card__title">⚙️ Estructuras de datos</div>
+        <p style="font-size:.82rem;color:var(--gray-600);line-height:1.6;">
+          Al radicar, el sistema ejecuta:
+        </p>
+        <div style="background:#0f172a;border-radius:6px;padding:12px;margin-top:8px;font-family:monospace;font-size:.75rem;color:#7dd3fc;line-height:1.8;">
+          cola.encolar(pqr_id)<br>
+          pila.apilar("Radicado")
+        </div>
+        <p style="font-size:.78rem;color:var(--gray-400);margin-top:8px;">
+          Cola FIFO → equidad de atención<br>
+          Pila LIFO → historial de estados
+        </p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<footer class="footer" style="padding:20px 0;">
+  <div class="container">
+    <div style="text-align:center;">
+      <span class="footer__copy">SIGPQR · Proyecto de Estructuras de Datos No Lineales &copy; 2024</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+const slaMap = { 'Petición': 15, 'Queja': 10, 'Reclamo': 10, 'Sugerencia': 30 };
+
+function selTipo(card, tipo) {
+  document.querySelectorAll('.type-selector-card').forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+  document.getElementById('input-tipo').value = tipo;
+  document.getElementById('sum-tipo').textContent = tipo;
+  document.getElementById('sla-days').textContent = slaMap[tipo] || 15;
+  avanzarPaso(1);
+}
+
+function selUrgencia(urg) {
+  document.querySelectorAll('.urgency-btn').forEach(b => {
+    b.classList.remove('selected-low','selected-media','selected-high');
+  });
+  const map = { 'Baja': 'selected-low', 'Media': 'selected-media', 'Alta': 'selected-high' };
+  document.getElementById('urg-' + urg).classList.add(map[urg]);
+  document.getElementById('input-urgencia').value = urg;
+  document.getElementById('sum-urg').textContent  = urg;
+}
+
+function updateSummary() {
+  document.getElementById('sum-cat').textContent =
+    document.getElementById('categoria').value;
+}
+
+function actualizarDesc(ta) {
+  document.getElementById('char-count').textContent = ta.value.length + ' / 1000';
+  if (ta.value.trim().length > 0) avanzarPaso(3);
+}
+
+function avanzarPaso(paso) {
+  const pcts = [25, 50, 75, 100];
+  document.getElementById('progress-fill').style.width = pcts[paso - 1] + '%';
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('step-ind-' + i);
+    el.classList.remove('active', 'done');
+    if (i < paso)  el.classList.add('done');
+    if (i === paso) el.classList.add('active');
+  }
+}
+
+// Inicializar resumen
+document.getElementById('sum-cat').textContent =
+  document.getElementById('categoria').value;
+
+// Avanzar pasos al hacer focus
+document.getElementById('categoria').addEventListener('change', () => avanzarPaso(2));
+document.getElementById('descripcion').addEventListener('focus',  () => avanzarPaso(3));
+document.getElementById('descripcion').addEventListener('blur', function() {
+  if (this.value.trim().length > 10) avanzarPaso(4);
+});
+</script>
+
+</body>
+</html>

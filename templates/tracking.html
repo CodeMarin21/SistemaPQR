@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Consultar Estado — SIGPQR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="tracking-page">
+
+<!-- NAVBAR -->
+<nav class="navbar">
+  <div class="container">
+    <div class="navbar__inner">
+      <a href="{{ url_for('index') }}" class="navbar__brand">
+        <div class="navbar__logo-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div class="navbar__brand-text">
+          <div class="navbar__brand-name">SIGPQR</div>
+          <div class="navbar__brand-sub">Gestión Ciudadana</div>
+        </div>
+      </a>
+      <nav class="navbar__nav">
+        <a href="{{ url_for('index') }}"      class="navbar__link">Inicio</a>
+        <a href="{{ url_for('submit_pqr') }}" class="navbar__link">Radicar PQR</a>
+        <a href="{{ url_for('tracking') }}"   class="navbar__link active">Consultar Estado</a>
+      </nav>
+      <div class="navbar__actions">
+        {% if session.get('usuario') %}
+          <a href="{{ url_for('dashboard') }}" class="btn btn-outline btn-sm">Panel</a>
+          <a href="{{ url_for('logout') }}"    class="btn btn-ghost btn-sm">Salir</a>
+        {% else %}
+          <a href="{{ url_for('login') }}"    class="btn btn-ghost btn-sm">Iniciar Sesión</a>
+          <a href="{{ url_for('register') }}" class="btn btn-navy btn-sm">Crear Cuenta</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Flash -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="container" style="padding-top:16px;">
+      {% for category, message in messages %}
+        <div class="alert alert-{% if category == 'error' %}danger{% elif category == 'success' %}success{% else %}info{% endif %}">
+          {% if category == 'success' %}✅{% elif category == 'error' %}❌{% else %}ℹ️{% endif %}
+          {{ message }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<!-- HERO + SEARCH -->
+<div class="tracking-hero">
+  <div class="container">
+    <h1>Consultar Estado de PQR</h1>
+    <p>Ingresa tu número de radicado para ver el estado y el historial completo</p>
+    <div class="tracking-search">
+      <input type="text" id="id-input"
+             placeholder="Ej: PQR-A1B2C3D4"
+             value="{{ pqr_id or '' }}"
+             onkeydown="if(event.key==='Enter') buscar()">
+      <button onclick="buscar()">Buscar</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTADO -->
+<div class="tracking-result">
+  <div class="container">
+
+    {% if pqr %}
+    <!-- ──── PQR encontrada ──── -->
+    <div class="tracking-result__id">
+      <h2>Radicado: <span style="font-family:monospace;color:var(--blue);">{{ pqr.id }}</span></h2>
+      <div class="badges">
+        {% if pqr.estado == 'Resuelto' %}
+          <span class="badge badge-green">✓ {{ pqr.estado }}</span>
+        {% elif pqr.estado == 'En Proceso' %}
+          <span class="badge badge-blue">⚙ {{ pqr.estado }}</span>
+        {% else %}
+          <span class="badge badge-orange">⏳ {{ pqr.estado }}</span>
+        {% endif %}
+        {% if pqr.urgencia == 'Alta' %}
+          <span class="badge badge-red">🔴 Urgencia Alta</span>
+        {% elif pqr.urgencia == 'Media' %}
+          <span class="badge badge-yellow">🟡 Urgencia Media</span>
+        {% else %}
+          <span class="badge badge-gray">Urgencia Baja</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="tracking-grid">
+
+      <!-- Columna izquierda: timeline + descripción -->
+      <div>
+
+        <!-- Historial (Pila LIFO) -->
+        <div style="background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-lg);padding:28px;box-shadow:var(--shadow-sm);margin-bottom:20px;">
+          <h3 style="font-size:1rem;color:var(--navy);margin-bottom:6px;">
+            Historial de Estados
+          </h3>
+          <p style="font-size:.8rem;color:var(--gray-400);margin-bottom:20px;">
+            Almacenado en una <strong>Pila LIFO</strong> — la cima es el estado más reciente
+          </p>
+
+          <ul class="timeline">
+            {% for entrada in historial %}
+            <li class="timeline-item">
+              <div class="timeline-dot
+                {% if loop.first %}dot-active
+                {% elif entrada.estado == 'Resuelto' %}dot-done
+                {% elif entrada.estado == 'En Proceso' %}dot-done
+                {% else %}dot-done{% endif %}">
+                {% if loop.first %}
+                  {% if pqr.estado == 'Resuelto' %}✓
+                  {% elif pqr.estado == 'En Proceso' %}⚙
+                  {% else %}⏳{% endif %}
+                {% else %}✓{% endif %}
+              </div>
+              <div class="timeline-content">
+                <div class="timeline-title">
+                  {{ entrada.estado }}
+                  {% if loop.first %}
+                    <span style="font-size:.68rem;background:var(--blue-pale);color:var(--blue);padding:2px 8px;border-radius:99px;margin-left:6px;font-weight:700;">
+                      CIMA (último estado)
+                    </span>
+                  {% endif %}
+                </div>
+                <div class="timeline-desc">{{ entrada.descripcion }}</div>
+                <div class="timeline-date">{{ entrada.fecha }}</div>
+              </div>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+
+        <!-- Descripción -->
+        <div style="background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow-sm);">
+          <h3 style="font-size:.9rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--gray-400);margin-bottom:12px;">
+            Descripción de la solicitud
+          </h3>
+          <p style="color:var(--gray-700);font-size:.9rem;line-height:1.7;">{{ pqr.descripcion }}</p>
+        </div>
+
+      </div>
+
+      <!-- Columna derecha: detalles + DS info -->
+      <div>
+
+        <!-- Detalles -->
+        <div style="background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow-sm);margin-bottom:16px;">
+          <h3 style="font-size:.9rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--gray-400);margin-bottom:16px;">
+            Detalles del radicado
+          </h3>
+          <div class="detail-list">
+            <div class="detail-item">
+              <span class="detail-label">Número</span>
+              <span class="detail-val" style="font-family:monospace;">{{ pqr.id }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Tipo</span>
+              <span class="detail-val">{{ pqr.tipo }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Categoría</span>
+              <span class="detail-val">{{ pqr.categoria }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Urgencia</span>
+              <span class="detail-val">{{ pqr.urgencia }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Estado actual</span>
+              <span class="detail-val">{{ pqr.estado }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Fecha</span>
+              <span class="detail-val">{{ pqr.fecha }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Radicado por</span>
+              <span class="detail-val" style="font-size:.82rem;word-break:break-all;">{{ pqr.usuario }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Info de estructuras de datos -->
+        <div style="background:var(--blue-pale);border:1px solid #bfdbfe;border-radius:var(--radius-lg);padding:20px;">
+          <h3 style="font-size:.85rem;font-weight:700;color:var(--navy);margin-bottom:8px;">
+            ⚙️ Estructura de datos — Pila
+          </h3>
+          <p style="font-size:.82rem;color:var(--gray-600);line-height:1.6;margin-bottom:12px;">
+            El historial de esta PQR está en una <strong>Pila LIFO</strong>.
+            Cada cambio de estado se <em>apila</em> en la cima.
+          </p>
+          <div style="background:#0f172a;border-radius:6px;padding:10px;font-family:monospace;font-size:.76rem;color:#7dd3fc;line-height:1.8;">
+            pila.ver_cima()<br>
+            → {{ historial[0].estado if historial else '—' }}<br><br>
+            pila.tamanio → {{ historial|length }} registros
+          </div>
+        </div>
+
+        <!-- Acciones -->
+        <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px;">
+          <a href="{{ url_for('submit_pqr') }}" class="btn btn-primary btn-lg btn-full">
+            + Radicar nueva PQR
+          </a>
+          <a href="{{ url_for('index') }}" class="btn btn-outline btn-lg btn-full">
+            ← Volver al inicio
+          </a>
+        </div>
+
+      </div>
+    </div>
+
+    {% elif pqr_id %}
+    <!-- ──── No encontrada ──── -->
+    <div style="text-align:center;max-width:440px;margin:0 auto;padding:40px 0;">
+      <div style="font-size:3rem;margin-bottom:16px;">🔎</div>
+      <h2 style="font-size:1.3rem;color:var(--navy);margin-bottom:8px;">PQR no encontrada</h2>
+      <p style="color:var(--gray-500);margin-bottom:24px;">
+        No existe ninguna solicitud con el número
+        <strong style="font-family:monospace;">{{ pqr_id }}</strong>.
+        Verifica que sea correcto.
+      </p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <a href="{{ url_for('submit_pqr') }}" class="btn btn-primary">Radicar nueva PQR</a>
+        <a href="{{ url_for('index') }}"      class="btn btn-outline">Volver al inicio</a>
+      </div>
+    </div>
+
+    {% else %}
+    <!-- ──── Estado vacío inicial ──── -->
+    <div style="text-align:center;max-width:440px;margin:0 auto;padding:40px 0;">
+      <div style="font-size:3rem;margin-bottom:16px;">📋</div>
+      <h2 style="font-size:1.3rem;color:var(--navy);margin-bottom:8px;">Consulta tu PQR</h2>
+      <p style="color:var(--gray-500);margin-bottom:24px;">
+        Ingresa el número de radicado que recibiste al radicar tu solicitud en el buscador de arriba.
+      </p>
+      <a href="{{ url_for('submit_pqr') }}" class="btn btn-primary">Radicar nueva PQR</a>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<footer class="footer" style="padding:20px 0;">
+  <div class="container">
+    <div style="text-align:center;">
+      <span class="footer__copy">SIGPQR · Proyecto de Estructuras de Datos No Lineales &copy; 2024</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+function buscar() {
+  const id = document.getElementById('id-input').value.trim().toUpperCase();
+  if (!id) return;
+  window.location.href = '/tracking?pqr_id=' + encodeURIComponent(id);
+}
+</script>
+
+</body>
+</html>

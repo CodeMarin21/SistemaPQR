@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIGPQR — Portal Oficial de Atención Ciudadana</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- ====================================================
+     NAVBAR
+===================================================== -->
+<nav class="navbar">
+  <div class="container">
+    <div class="navbar__inner">
+      <a href="{{ url_for('index') }}" class="navbar__brand">
+        <div class="navbar__logo-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div class="navbar__brand-text">
+          <div class="navbar__brand-name">SIGPQR</div>
+          <div class="navbar__brand-sub">Gestión Ciudadana</div>
+        </div>
+      </a>
+
+      <nav class="navbar__nav">
+        <a href="{{ url_for('index') }}"      class="navbar__link active">Inicio</a>
+        <a href="{{ url_for('submit_pqr') }}" class="navbar__link">Radicar PQR</a>
+        <a href="{{ url_for('tracking') }}"   class="navbar__link">Consultar Estado</a>
+        {% if session.get('usuario') %}
+          <a href="{{ url_for('dashboard') }}" class="navbar__link">Panel</a>
+        {% endif %}
+      </nav>
+
+      <div class="navbar__actions">
+        {% if session.get('usuario') %}
+          <a href="{{ url_for('dashboard') }}" class="btn btn-ghost btn-sm">Panel</a>
+          <a href="{{ url_for('logout') }}"    class="btn btn-outline btn-sm">Salir</a>
+        {% else %}
+          <a href="{{ url_for('login') }}"    class="btn btn-ghost btn-sm">Iniciar Sesión</a>
+          <a href="{{ url_for('register') }}" class="btn btn-navy btn-sm">Crear Cuenta</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Flash messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="container" style="padding-top:16px;">
+      {% for category, message in messages %}
+        <div class="alert alert-{% if category == 'error' %}danger{% elif category == 'success' %}success{% else %}info{% endif %}">
+          {% if category == 'success' %}✅{% elif category == 'error' %}❌{% else %}ℹ️{% endif %}
+          {{ message }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<!-- ====================================================
+     HERO
+===================================================== -->
+<section class="hero">
+  <div class="container">
+    <div class="hero__inner">
+
+      <!-- Copy -->
+      <div>
+        <div class="hero__eyebrow">
+          <svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"/>
+          </svg>
+          Portal Oficial de Atención
+        </div>
+        <h1 class="hero__title">
+          Tu voz<br>gestionada con<br><span>inteligencia.</span>
+        </h1>
+        <p class="hero__desc">
+          Radica tus solicitudes y haz seguimiento en tiempo real con nuestro sistema
+          basado en eficiencia algorítmica y transparencia ciudadana.
+        </p>
+        <div class="hero__actions">
+          <a href="{{ url_for('submit_pqr') }}" class="btn btn-primary btn-lg">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" d="M12 4v16m8-8H4"/>
+            </svg>
+            Radicar PQR
+          </a>
+          <a href="{{ url_for('tracking') }}" class="btn btn-outline btn-lg">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="m21 21-4.35-4.35"/>
+            </svg>
+            Consultar Estado
+          </a>
+        </div>
+      </div>
+
+      <!-- Live activity card -->
+      <div class="hero__card">
+        <div class="hero__card-header">
+          <div class="hero__card-title">Actividad del Sistema</div>
+          <span class="badge badge-live">En Vivo</span>
+        </div>
+        <div class="hero__card-feed">
+          {% for pqr in ultimas %}
+          <div class="hero__feed-item">
+            <div class="hero__feed-icon
+              {% if pqr.estado == 'Resuelto' %}feed-icon-green
+              {% elif pqr.estado == 'En Proceso' %}feed-icon-blue
+              {% else %}feed-icon-orange{% endif %}">
+              {% if pqr.estado == 'Resuelto' %}
+                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#16a34a" stroke-width="2.5">
+                  <path stroke-linecap="round" d="M5 13l4 4L19 7"/>
+                </svg>
+              {% elif pqr.estado == 'En Proceso' %}
+                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#2563eb" stroke-width="2.5">
+                  <circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M12 6v6l4 2"/>
+                </svg>
+              {% else %}
+                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#ea580c" stroke-width="2.5">
+                  <path stroke-linecap="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+              {% endif %}
+            </div>
+            <div class="hero__feed-text">
+              <div class="hero__feed-title">{{ pqr.id }} — {{ pqr.tipo }}</div>
+              <div class="hero__feed-time">{{ pqr.fecha }} · {{ pqr.estado }}</div>
+            </div>
+          </div>
+          {% else %}
+          <div style="padding:24px;text-align:center;color:var(--gray-400);font-size:.875rem;">
+            Sin actividad reciente
+          </div>
+          {% endfor %}
+          <div style="padding:10px 20px;">
+            <a href="{{ url_for('tracking') }}" style="font-size:.8rem;color:var(--blue);font-weight:600;">
+              Ver estado de mi PQR →
+            </a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ====================================================
+     STATS STRIP
+===================================================== -->
+<section class="stats-strip">
+  <div class="container">
+    <div class="stats-strip__grid">
+      <div class="stats-strip__item">
+        <div class="stats-strip__number">{{ stats.total }}</div>
+        <div class="stats-strip__label">PQRs Radicadas</div>
+      </div>
+      <div class="stats-strip__item">
+        <div class="stats-strip__number">{{ stats.pendientes }}</div>
+        <div class="stats-strip__label">En Cola (FIFO)</div>
+      </div>
+      <div class="stats-strip__item">
+        <div class="stats-strip__number">{{ stats.en_proceso }}</div>
+        <div class="stats-strip__label">En Proceso</div>
+      </div>
+      <div class="stats-strip__item">
+        <div class="stats-strip__number">{{ stats.resueltas }}</div>
+        <div class="stats-strip__label">Resueltas</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================================================
+     HOW IT WORKS
+===================================================== -->
+<section class="how-it-works">
+  <div class="container">
+    <div class="section__header">
+      <div class="section__eyebrow">¿Cómo funciona?</div>
+      <h2 class="section__title">Tres pasos para gestionar tu solicitud</h2>
+      <p class="section__desc">
+        Un proceso simple, transparente y respaldado por estructuras de datos eficientes.
+      </p>
+    </div>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-card__num">1</div>
+        <h3 class="step-card__title">Radica tu PQR</h3>
+        <p class="step-card__desc">
+          Selecciona el tipo (Petición, Queja, Reclamo o Sugerencia), completa el formulario
+          y envía tu solicitud al sistema.
+        </p>
+      </div>
+      <div class="step-card">
+        <div class="step-card__num">2</div>
+        <h3 class="step-card__title">Entra a la Cola FIFO</h3>
+        <p class="step-card__desc">
+          Tu solicitud se agrega al final de la <strong>Cola de atención</strong>.
+          Será atendida en el orden en que llegó, garantizando equidad ciudadana.
+        </p>
+      </div>
+      <div class="step-card">
+        <div class="step-card__num">3</div>
+        <h3 class="step-card__title">Consulta el Historial</h3>
+        <p class="step-card__desc">
+          Con tu número de radicado consulta el historial completo.
+          Cada cambio de estado queda registrado en una <strong>Pila LIFO</strong>.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================================================
+     PQR TYPES
+===================================================== -->
+<section class="pqr-types">
+  <div class="container">
+    <div class="section__header">
+      <div class="section__eyebrow">Tipos de solicitud</div>
+      <h2 class="section__title">¿Qué deseas gestionar?</h2>
+      <p class="section__desc">Selecciona el tipo de solicitud que mejor describa tu situación.</p>
+    </div>
+    <div class="types-grid">
+      <a href="{{ url_for('submit_pqr') }}" class="type-card" style="display:block;">
+        <span class="type-card__icon">📄</span>
+        <div class="type-card__name">Petición</div>
+        <div class="type-card__tag">Información</div>
+      </a>
+      <a href="{{ url_for('submit_pqr') }}" class="type-card" style="display:block;">
+        <span class="type-card__icon">😤</span>
+        <div class="type-card__name">Queja</div>
+        <div class="type-card__tag">Inconformidad</div>
+      </a>
+      <a href="{{ url_for('submit_pqr') }}" class="type-card" style="display:block;">
+        <span class="type-card__icon">⚖️</span>
+        <div class="type-card__name">Reclamo</div>
+        <div class="type-card__tag">Derechos</div>
+      </a>
+      <a href="{{ url_for('submit_pqr') }}" class="type-card" style="display:block;">
+        <span class="type-card__icon">💡</span>
+        <div class="type-card__name">Sugerencia</div>
+        <div class="type-card__tag">Mejora</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ====================================================
+     BÚSQUEDA RÁPIDA
+===================================================== -->
+<section style="background:var(--white);padding:72px 0;">
+  <div class="container">
+    <div class="section__header" style="margin-bottom:32px;">
+      <div class="section__eyebrow">Consulta rápida</div>
+      <h2 class="section__title">¿Ya tienes un número de radicado?</h2>
+      <p class="section__desc">
+        Consulta el estado de tu PQR sin necesidad de iniciar sesión.
+      </p>
+    </div>
+    <div style="max-width:540px;margin:0 auto;">
+      <div style="display:flex;gap:0;background:var(--white);border:1.5px solid var(--gray-300);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow);">
+        <input type="text" id="buscar-id" placeholder="Ej: PQR-A1B2C3D4"
+               style="flex:1;border:none;padding:15px 20px;font-size:.95rem;outline:none;color:var(--gray-800);"
+               onkeydown="if(event.key==='Enter') buscarPQR()">
+        <button onclick="buscarPQR()"
+                style="background:var(--blue);color:var(--white);border:none;padding:0 28px;font-size:.9rem;font-weight:600;cursor:pointer;transition:.2s;"
+                onmouseover="this.style.background='var(--navy)'" onmouseout="this.style.background='var(--blue)'">
+          Buscar
+        </button>
+      </div>
+      <div id="resultado-busqueda" style="margin-top:16px;"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================================================
+     CTA BANNER
+===================================================== -->
+<section class="cta-banner">
+  <div class="container">
+    <div class="cta-banner__inner">
+      <h2>¿Listo para hacer oír tu voz?</h2>
+      <p>
+        Únete a los ciudadanos que ya gestionan sus solicitudes de forma eficiente
+        y transparente a través de SIGPQR.
+      </p>
+      <div class="cta-banner__actions">
+        <a href="{{ url_for('submit_pqr') }}" class="btn btn-white btn-lg">
+          Radicar PQR ahora
+        </a>
+        {% if not session.get('usuario') %}
+          <a href="{{ url_for('register') }}" class="btn btn-outline-white btn-lg">
+            Crear cuenta gratis
+          </a>
+        {% else %}
+          <a href="{{ url_for('dashboard') }}" class="btn btn-outline-white btn-lg">
+            Ir al panel
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================================================
+     FOOTER
+===================================================== -->
+<footer class="footer">
+  <div class="container">
+    <div class="footer__inner">
+      <div class="footer__brand">
+        <div class="navbar__logo-icon" style="width:28px;height:28px;flex-shrink:0;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="footer__brand-name">SIGPQR</div>
+          <div class="footer__brand-sub">Proyecto Estructuras de Datos</div>
+        </div>
+      </div>
+      <div class="footer__copy">
+        Proyecto académico · Estructuras de Datos No Lineales (Pilas y Colas) &copy; 2024
+      </div>
+      <div class="footer__links">
+        <a href="{{ url_for('index') }}">Inicio</a>
+        <a href="{{ url_for('submit_pqr') }}">Radicar</a>
+        <a href="{{ url_for('tracking') }}">Consultar</a>
+        <a href="{{ url_for('login') }}">Ingresar</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+async function buscarPQR() {
+  const id  = document.getElementById('buscar-id').value.trim().toUpperCase();
+  const div = document.getElementById('resultado-busqueda');
+  if (!id) return;
+  div.innerHTML = '<p style="color:var(--gray-400);font-size:.875rem;">Buscando…</p>';
+  try {
+    const res  = await fetch('/api/buscar-pqr', {
+      method : 'POST',
+      headers: {'Content-Type':'application/json'},
+      body   : JSON.stringify({ id })
+    });
+    const data = await res.json();
+    if (data.found) {
+      const badgeClass = data.estado === 'Resuelto' ? 'badge-green'
+                       : data.estado === 'En Proceso' ? 'badge-blue' : 'badge-orange';
+      div.innerHTML = `
+        <div style="background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-lg);padding:20px 24px;box-shadow:var(--shadow);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <span style="font-family:monospace;font-weight:800;font-size:1rem;color:var(--navy);">${data.id}</span>
+            <span class="badge ${badgeClass}">${data.estado}</span>
+          </div>
+          <p style="font-size:.875rem;color:var(--gray-500);margin-bottom:12px;">
+            <strong>${data.tipo}</strong> · ${data.categoria} · Urgencia: ${data.urgencia} · ${data.fecha}
+          </p>
+          <a href="/tracking?pqr_id=${data.id}" class="btn btn-primary btn-sm">Ver detalle completo →</a>
+        </div>`;
+    } else {
+      div.innerHTML = `<div class="alert alert-danger">❌ No se encontró ninguna PQR con ese número.</div>`;
+    }
+  } catch(e) {
+    div.innerHTML = `<div class="alert alert-danger">Error al buscar. Inténtalo de nuevo.</div>`;
+  }
+}
+</script>
+
+</body>
+</html>
