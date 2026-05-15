@@ -1,11 +1,3 @@
-/**
- * ============================================================
- *  SIGPQR — models.js
- *  Espejo en JavaScript de las estructuras de datos implementadas
- *  en Python (manage.py). Úsalas para entender el comportamiento
- *  en el frontend o para explicarle al profesor cómo funcionan.
- * ============================================================
- */
 
 /* ─────────────────────────────────────────────────────────────
    NODO  (Node)

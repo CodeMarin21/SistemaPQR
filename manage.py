@@ -53,9 +53,9 @@ class Pila:
     def desapilar(self):
         """Elimina y retorna el dato de la cima. O(1)."""
         if self.esta_vacia():
-            return None
-        dato          = self.cima.dato
-        self.cima     = self.cima.siguiente
+            return None                    # si no hay pqr no puedes quitar nada
+        dato          = self.cima.dato      # guardas lo que tiene el plato de arriba
+        self.cima     = self.cima.siguiente 
         self.tamanio -= 1
         return dato
 
